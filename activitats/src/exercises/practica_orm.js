@@ -78,5 +78,13 @@ export const exercise = createExercise({
         }
       },
     },
+        {
+      title: 'Nota manual: ORM està ben implementat',
+      run: async () => {
+       
+          return warn(`Recorda que aquest exercici és manual: revisa el codi de models i mètodes ORM per assegurar-te que compleix amb els requisits de l'enunciat. Demana al professor una revisió.`)
+
+      },
+    },
   ],
 })

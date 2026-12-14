@@ -3,7 +3,7 @@ import { fail, json2, ok, warn } from '../services/odooClient'
 
 export const exercise = createExercise({
   slug: 'practica_herencia',
-  specificFields: [],
+  specificFields: [ { key: 'modelName', label: 'Model per validar', type: 'text', placeholder: '' },],
   createTests: (values) => [
     {
       title: 'Model restaurant.comanda existeix',
@@ -32,9 +32,97 @@ export const exercise = createExercise({
       title: 'Camp recarrec_urgencia a comanda.urgent',
       run: async () => {
         const data = await json2(values, 'comanda.urgent', 'fields_get', {})
-        const campos = data ?? {}
-        const found = Object.keys(campos).some((k) => k.includes('recarrec') || k.includes('urgencia') || k.includes('urgència'))
-        return found ? ok('Camp de recàrrec d\'urgència detectat.') : fail('No s\'ha detectat cap camp de recàrrec a comanda.urgent.')
+        return 'recarrec_urgencia' in (data ?? {})
+          ? ok('recarrec_urgencia existeix a comanda.urgent.')
+          : fail('No s\'ha detectat recarrec_urgencia a comanda.urgent.')
+      },
+    },
+    {
+      title: 'Camp regal_promocional a comanda.especial',
+      run: async () => {
+        const data = await json2(values, 'comanda.especial', 'fields_get', {})
+        return 'regal_promocional' in (data ?? {})
+          ? ok('regal_promocional existeix a comanda.especial.')
+          : fail('No s\'ha detectat regal_promocional a comanda.especial.')
+      },
+    },
+    {
+      title: 'Vista formulari de restaurant.comanda heretada (instruccions_lliurament inserit)',
+      run: async () => {
+        const data = await json2(values, 'ir.ui.view', 'search_read', {
+          domain: [['model', '=', 'restaurant.comanda'], ['type', '=', 'form'], ['inherit_id', '!=', false]],
+          fields: ['name', 'arch'],
+          limit: 5,
+        })
+        const views = Array.isArray(data) ? data : []
+        const foundInstr = views.some((v) => (v.arch ?? '').includes('instruccions_lliurament'))
+        return foundInstr
+          ? ok('Vista formulari heretada amb instruccions_lliurament detectada.')
+          : warn('No s\'ha detectat vista heretada per restaurant.comanda amb instruccions_lliurament — revisa la herència de vista.')
+      },
+    },
+    {
+      title: 'Vista llista de comanda.urgent sense herència (decoration-danger)',
+      run: async () => {
+        const data = await json2(values, 'ir.ui.view', 'search_read', {
+          domain: [['model', '=', 'comanda.urgent'], ['type', '=', 'list']],
+          fields: ['name', 'arch', 'inherit_id'],
+          limit: 5,
+        })
+        const views = Array.isArray(data) ? data : []
+        const ownView = views.some((v) => !v.inherit_id || v.inherit_id === false)
+        const hasDanger = views.some((v) => (v.arch ?? '').includes('decoration-danger'))
+        if (!ownView) return warn('No s\'ha detectat una vista de llista pròpia (sense herència) per a comanda.urgent.')
+        return hasDanger
+          ? ok('Vista de llista de comanda.urgent amb decoration-danger detectada.')
+          : warn('Vista de llista trobada però no detecta decoration-danger — revisa la decoració de files.')
+      },
+    },
+    {
+      title: 'Acció comanda.urgent té view_ids especificats',
+      run: async () => {
+        const data = await json2(values, 'ir.actions.act_window', 'search_read', {
+          domain: [['res_model', '=', 'comanda.urgent']],
+          fields: ['name', 'view_ids'],
+          limit: 3,
+        })
+        const actions = Array.isArray(data) ? data : []
+        if (!actions.length) return warn('No s\'ha trobat cap acció de finestra per a comanda.urgent.')
+        const hasViewIds = actions.some((a) => (a.view_ids && Array.isArray(a.view_ids) && a.view_ids.length > 0))
+        return hasViewIds
+          ? ok('Acció de comanda.urgent té view_ids especificats.')
+          : warn('No s\'han detectat view_ids en l\'acció — revisa que estigui configurat correctament.')
+      },
+    },
+    {
+      title: 'Filtre de búsqueda per defecte (avui) a comanda.urgent',
+      run: async () => {
+        const data = await json2(values, 'ir.filters', 'search_read', {
+          domain: [['model_id', '=', 'comanda.urgent']],
+          fields: ['name', 'domain', 'is_default'],
+          limit: 5,
+        })
+        const filters = Array.isArray(data) ? data : []
+        const todayFilter = filters.some((f) => (f.is_default) && (f.domain ?? '').includes('data_comanda'))
+        return todayFilter
+          ? ok('Filtre per defecte de búsqueda (data_comanda avui) detectat.')
+          : warn('No s\'ha detectat un filtre per defecte que filtri comandes d\'avui — revisa els filtres de búsqueda.')
+      },
+    },
+    {
+      title: 'Context (default) de l\'acció comanda.urgent estableix estat',
+      run: async () => {
+        const data = await json2(values, 'ir.actions.act_window', 'search_read', {
+          domain: [['res_model', '=', 'comanda.urgent']],
+          fields: ['name', 'context'],
+          limit: 3,
+        })
+        const actions = Array.isArray(data) ? data : []
+        if (!actions.length) return warn('No s\'ha trobat cap acció de finestra per a comanda.urgent.')
+        const hasContext = actions.some((a) => (a.context ?? '').includes('default_estat'))
+        return hasContext
+          ? ok('Context de l\'acció té default_estat configurat.')
+          : warn('No s\'ha detectat default_estat al context — revisa la configuració de l\'acció.')
       },
     },
     {
@@ -76,7 +164,7 @@ export const exercise = createExercise({
           createdId = create
           if (!createdId) return fail('No ha retornat ID en crear comanda urgent.')
           const read = await json2(values, 'comanda.urgent', 'read', {
-            ids: [createdId], fields: ['name'],
+            ids: createdId, fields: ['name'],
           })
           const rec = Array.isArray(read) ? read[0] : null
           const hasPrefix = rec?.name?.startsWith('URGENT/')

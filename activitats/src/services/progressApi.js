@@ -47,6 +47,22 @@ export async function fetchProfessorReport(slugs = [], professorPassword = '') {
   return res.json()
 }
 
+export async function updateProfessorProgress(nia, slug, results, professorPassword = '') {
+  const res = await fetch(`/api/professor/progress/${encodeURIComponent(nia)}/${encodeURIComponent(slug)}`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-professor-password': professorPassword,
+    },
+    body: JSON.stringify({ results }),
+  })
+  if (!res.ok) {
+    const body = await res.json()
+    throw new Error(body.error || `Error HTTP ${res.status}`)
+  }
+  return res.json()
+}
+
 export async function fetchVisibleActivities(slugs = []) {
   const query = slugs.length
     ? `?slugs=${encodeURIComponent(slugs.join(','))}`

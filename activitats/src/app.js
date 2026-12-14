@@ -12,6 +12,7 @@ import {
   fetchVisibleActivities,
   fetchProfessorActivities,
   setProfessorActivityVisibility,
+  updateProfessorProgress,
 } from './services/progressApi'
 import { extractTitle, loadStorage, normalizeError, saveStorage, summarizeResults } from './utils/helpers'
 
@@ -66,6 +67,7 @@ const state = {
   professorReport: null,
   professorLoading: false,
   professorError: '',
+  progressEditor: null,
   activities: [],
   activitiesLoaded: false,
   professorActivities: [],
@@ -197,6 +199,7 @@ export function mountApp(rootElement) {
         report: state.professorReport,
         loading: state.professorLoading,
         error: state.professorError,
+        editor: state.progressEditor,
         activities: state.professorActivities,
         activitiesLoading: state.activitiesLoading,
         activitiesError: state.activitiesError,
@@ -364,6 +367,34 @@ export function mountApp(rootElement) {
   async function onSubmit(event) {
     event.preventDefault()
 
+    if (event.target.closest('[data-role="progress-editor-form"]')) {
+      const editor = state.progressEditor
+      if (!editor || editor.saving) return
+      let results
+      try {
+        results = JSON.parse(editor.json)
+      } catch {
+        editor.error = 'El JSON no és vàlid.'
+        render()
+        return
+      }
+
+      editor.saving = true
+      editor.error = ''
+      render()
+      try {
+        await updateProfessorProgress(editor.nia, editor.slug, results, state.professorPassword)
+        if (state.nia === editor.nia) state.results[editor.slug] = normalizeResultsArray(results)
+        state.progressEditor = null
+        await ensureProfessorReport()
+      } catch (error) {
+        editor.saving = false
+        editor.error = normalizeError(error)
+        render()
+      }
+      return
+    }
+
     if (event.target.closest('[data-role="professor-auth-form"]')) {
       const form = event.target.closest('[data-role="professor-auth-form"]')
       const password = form.querySelector('[name="professorPassword"]')?.value?.trim() ?? ''
@@ -445,6 +476,10 @@ export function mountApp(rootElement) {
   function onInput(event) {
     const target = event.target
     if (!(target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement)) return
+    if (target.name === 'results' && target.closest('[data-role="progress-editor-form"]') && state.progressEditor) {
+      state.progressEditor.json = target.value
+      return
+    }
     const scope = target.dataset.scope
     const key   = target.dataset.key
     if (!scope || !key) return
@@ -508,6 +543,29 @@ export function mountApp(rootElement) {
   }
 
   function onProfessorActions(event) {
+    const editBtn = event.target.closest('[data-action="edit-progress"]')
+    if (editBtn) {
+      const { nia, slug } = editBtn.dataset
+      const cell = state.professorReport?.rows.find((row) => row.nia === nia)?.exercises?.[slug]
+      if (!cell) return
+      hideFormTooltip()
+      state.progressEditor = {
+        nia,
+        slug,
+        json: JSON.stringify(cell.results, null, 2),
+        formValues: JSON.stringify(cell.formValues, null, 2),
+        error: '',
+        saving: false,
+      }
+      render()
+      rootElement.querySelector('#progress-results')?.focus()
+      return
+    }
+    if (event.target.closest('[data-action="cancel-progress-edit"]')) {
+      state.progressEditor = null
+      render()
+      return
+    }
     if (event.target.closest('[data-action="refresh-professor"]')) {
       ensureProfessorReport()
       return
@@ -516,6 +574,7 @@ export function mountApp(rootElement) {
       state.professorPassword = ''
       state.professorAuthError = ''
       state.professorReport = null
+      state.progressEditor = null
       sessionStorage.removeItem('odoo-professor-password')
       render()
       return

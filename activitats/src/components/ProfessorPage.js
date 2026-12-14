@@ -41,7 +41,7 @@ function gradeColor(grade) {
   return 'text-red-400'
 }
 
-export function renderProfessorPage({ report, loading, error, activities = [], activitiesLoading = false, activitiesError = '' }) {
+export function renderProfessorPage({ report, loading, error, editor, activities = [], activitiesLoading = false, activitiesError = '' }) {
   const slugs = report?.slugs ?? []
   const rows = report?.rows ?? []
 
@@ -133,7 +133,7 @@ export function renderProfessorPage({ report, loading, error, activities = [], a
                         const tooltip = buildFormValuesTitle(cell.formValues, cell.ok, cell.total)
                         return `
                           <td class="px-2 py-2 text-center whitespace-nowrap ${cls}" data-form-tooltip="${escapeHtml(tooltip)}">
-                            ${formatPercent(cell.pct)}
+                            <button type="button" data-action="edit-progress" data-nia="${escapeHtml(row.nia)}" data-slug="${escapeHtml(slug)}" aria-label="Editar qualificació de ${escapeHtml(row.nia)}, ${escapeHtml(slug)}" class="underline decoration-dotted hover:decoration-solid focus:outline focus:outline-2 focus:outline-cyan-400">${formatPercent(cell.pct)}</button>
                           </td>`
                       }).join('')}
                       <td class="sticky right-0 z-10 bg-[#21283a] group-hover:bg-[#242b3d] px-3 py-2 text-center font-bold whitespace-nowrap ${gradeColor(row.finalGrade)}" style="min-width: 8rem; width: 8rem;">${formatPercent(row.finalGrade)}</td>
@@ -186,6 +186,25 @@ export function renderProfessorPage({ report, loading, error, activities = [], a
           </section>
         </div>
       </main>
+      ${editor ? `
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+          <section role="dialog" aria-modal="true" aria-labelledby="progress-editor-title" class="max-h-full w-full max-w-2xl overflow-y-auto rounded-xl border border-[#323a50] bg-[#21283a] p-5 shadow-2xl">
+            <h2 id="progress-editor-title" class="text-lg font-semibold text-gray-100">Editar qualificació: ${escapeHtml(editor.nia)} · ${escapeHtml(editor.slug)}</h2>
+            <p class="mt-2 text-sm text-gray-400">Edita els resultats JSON. Cada prova necessita title, detail i status (ok, warn o fail). La nota es calcula segons les proves amb status ok.</p>
+            <form data-role="progress-editor-form" class="mt-3">
+              <label for="progress-results" class="block text-sm text-gray-300">Resultats JSON</label>
+              <textarea id="progress-results" name="results" spellcheck="false" class="mt-1 h-48 w-full rounded-md border border-[#3a435d] bg-[#161d2d] p-3 font-mono text-sm text-gray-100 focus:border-cyan-400 focus:outline-none">${escapeHtml(editor.json)}</textarea>
+              <label for="progress-form-values" class="mt-3 block text-sm text-gray-300">Dades enviades per l'alumne (només lectura)</label>
+              <textarea id="progress-form-values" readonly spellcheck="false" class="mt-1 h-48 w-full rounded-md border border-[#3a435d] bg-[#161d2d] p-3 font-mono text-sm text-gray-100 focus:border-cyan-400 focus:outline-none">${escapeHtml(editor.formValues)}</textarea>
+              ${editor.error ? `<p role="alert" class="mt-2 text-sm text-red-400">${escapeHtml(editor.error)}</p>` : ''}
+              <div class="mt-3 flex justify-end gap-2">
+                <button type="button" data-action="cancel-progress-edit" ${editor.saving ? 'disabled' : ''} class="rounded border border-gray-700 px-3 py-1.5 text-sm hover:bg-gray-800 disabled:opacity-50">Cancel·lar</button>
+                <button type="submit" ${editor.saving ? 'disabled' : ''} class="rounded bg-cyan-400 px-3 py-1.5 text-sm text-[#0f1b2c] disabled:opacity-50">${editor.saving ? 'Desant...' : 'Desar'}</button>
+              </div>
+            </form>
+          </section>
+        </div>
+      ` : ''}
     </div>
   `
 }

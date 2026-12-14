@@ -13,14 +13,16 @@ const REQUIRED_WIDGETS = [
 const REQUIRED_XML_TOKENS = [
   { token: '<notebook', label: '<notebook> al form de personatge', model: 'rpg.personatge', type: 'form' },
   { token: '<sheet', label: '<sheet> al form de personatge', model: 'rpg.personatge', type: 'form' },
-  { token: 'decoration-danger', label: 'decoration-danger a algun list', model: null, type: 'list' },
+  { token: 'decoration-danger', label: 'decoration-danger a algun list', model: 'rpg', type: 'list' },
   { token: 'invisible', label: 'Condició invisible en algun camp', model: 'rpg.personatge', type: 'form' },
   { token: 'readonly', label: 'Condició readonly en algun camp', model: 'rpg.personatge', type: 'form' },
 ]
 
 export const exercise = createExercise({
   slug: 'practica_views',
-  specificFields: [],
+  specificFields: [
+    { key: 'modelName', label: 'Model per validar', type: 'text', placeholder: '' },
+  ],
   createTests: (values) => [
     ...MODELS.map((model) => ({
       title: `Model ${model} existeix`,
@@ -48,7 +50,7 @@ export const exercise = createExercise({
       title: `${label}`,
       run: async () => {
         const domain = [['type', '=', type]]
-        if (model) domain.push(['model', '=', model])
+        if (model) domain.push(['model', 'ilike', model])
         const data = await json2(values, 'ir.ui.view', 'search_read', { domain, fields: ['arch'], limit: 10 })
         const views = Array.isArray(data) ? data : []
         const found = views.some((v) => (v.arch ?? '').includes(token))

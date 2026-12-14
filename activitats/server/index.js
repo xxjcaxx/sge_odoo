@@ -345,6 +345,32 @@ app.patch('/api/professor/activities/:slug', requireProfessorPassword, (req, res
   res.json(updated)
 })
 
+// Update the test results behind an existing qualification.
+app.patch('/api/professor/progress/:nia/:slug', requireProfessorPassword, (req, res) => {
+  const { results } = req.body ?? {}
+  if (!Array.isArray(results) || !results.every((result) =>
+    result && typeof result === 'object' && !Array.isArray(result) &&
+    typeof result.title === 'string' && typeof result.detail === 'string' &&
+    ['ok', 'warn', 'fail'].includes(result.status),
+  )) {
+    return res.status(400).json({ error: 'Els resultats han de ser una llista amb title, detail i status (ok, warn o fail).' })
+  }
+
+  const ok = results.filter((result) => result.status === 'ok').length
+  const warn = results.filter((result) => result.status === 'warn').length
+  const fail = results.filter((result) => result.status === 'fail').length
+  const score = results.length ? `${ok} OK · ${warn} parcial · ${fail} KO` : 'Sense proves executades'
+  const updated = db.prepare(`
+    UPDATE progress
+    SET results = ?, score = ?, ok_count = ?, warn_count = ?, fail_count = ?,
+        total_count = ?, updated_at = CURRENT_TIMESTAMP
+    WHERE nia = ? AND slug = ?
+  `).run(JSON.stringify(results), score, ok, warn, fail, results.length, req.params.nia.trim().toUpperCase(), req.params.slug)
+
+  if (!updated.changes) return res.status(404).json({ error: 'No s\'ha trobat el progrés.' })
+  res.json({ ok: true })
+})
+
 
 // ═══════════════════════════════════════════════════════════════════════════
 //  API  GET /api/summary
@@ -387,7 +413,7 @@ app.get('/api/professor/report', requireProfessorPassword, (req, res) => {
   `).all()
 
   const progressRows = db.prepare(`
-    SELECT nia, slug, ok_count, total_count, form_values, updated_at
+    SELECT nia, slug, results, ok_count, total_count, form_values, updated_at
     FROM progress
   `).all()
 
@@ -404,6 +430,7 @@ app.get('/api/professor/report', requireProfessorPassword, (req, res) => {
       ok: row.ok_count,
       total: row.total_count,
       pct,
+      results: JSON.parse(row.results),
       formValues: (() => { try { return JSON.parse(row.form_values || '{}') } catch { return {} } })(),
       updatedAt: row.updated_at,
     }

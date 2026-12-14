@@ -3,7 +3,9 @@ import { fail, json2, ok, warn } from '../services/odooClient'
 
 export const exercise = createExercise({
   slug: 'practica_kanban',
-  specificFields: [],
+  specificFields: [
+    { key: 'modelName', label: 'Model per validar', type: 'text', placeholder: '' },
+  ],
   createTests: (values) => [
     {
       title: 'Model rpg.personatge existeix',
